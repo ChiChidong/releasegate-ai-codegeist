@@ -1,0 +1,14 @@
+{
+  "name": "releasegate-ai-forge",
+  "version": "1.0.0",
+  "description": "ReleaseGate AI — Autonomous Jira Release-Readiness & Blocker Dependency Rovo Agent for Codegeist 2026",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/engine.test.mjs",
+    "lint": "node --check src/engine.js && node --check src/index.js"
+  },
+  "dependencies": {
+    "@forge/api": "^5.0.0",
+    "@forge/resolver": "^1.6.11"
+  }
+}
