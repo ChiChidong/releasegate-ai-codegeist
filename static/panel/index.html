@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReleaseGate AI — Jira Ship Readiness Panel &amp; Rovo Agent</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --surface: #ffffff;
+      --border: #dfe1e6;
+      --text: #172b4d;
+      --muted: #5e6c84;
+      --blue: #0052cc;
+      --blue-soft: #deebff;
+      --green: #006644;
+      --green-soft: #e3fcef;
+      --amber: #ff8b00;
+      --amber-soft: #fffae6;
+      --red: #bf2600;
+      --red-soft: #ffebe6;
+      --purple: #403294;
+      --purple-soft: #eae6ff;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+      --mono: "JetBrains Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font); background: var(--bg); color: var(--text); line-height: 1.5; }
+    .topbar {
+      background: #0747a6; color: #fff; padding: 12px 24px;
+      display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 32px; height: 32px; border-radius: 8px; background: #fff; color: #0052cc;
+      font-weight: 900; display: grid; place-items: center; font-size: 14px;
+    }
+    .pill {
+      font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+      background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.28);
+    }
+    .container { max-width: 1280px; margin: 0 auto; padding: 20px 24px 48px; }
+    .toolbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      margin-bottom: 16px; flex-wrap: wrap;
+    }
+    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+      padding: 7px 13px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); transition: all 0.14s;
+    }
+    button:hover { background: #ebecf0; }
+    button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    button.primary:hover { background: #0747a6; }
+    button.active { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); }
+
+    .grid { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 16px; align-items: start; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      box-shadow: 0 1px 3px rgba(9,30,66,0.08); overflow: hidden; margin-bottom: 16px;
+    }
+    .card-head {
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; background: #fafbfc;
+    }
+    .card-title { font-size: 14px; font-weight: 800; }
+    .card-body { padding: 16px; }
+
+    .verdict-strip {
+      display: grid; grid-template-columns: 185px repeat(4, 1fr); gap: 10px; margin-bottom: 16px;
+    }
+    .verdict-box {
+      border-radius: 10px; padding: 14px 16px; border: 1px solid var(--border); background: var(--surface);
+    }
+    .verdict-box.NO_GO { background: var(--red-soft); border-color: #ffbdad; color: var(--red); }
+    .verdict-box.CONDITIONAL_GO { background: var(--amber-soft); border-color: #ffe380; color: #974f0c; }
+    .verdict-box.GO { background: var(--green-soft); border-color: #abf5d1; color: var(--green); }
+    .v-label { font-size: 11px; font-weight: 700; text-transform: uppercase; opacity: 0.8; }
+    .v-big { font-size: 24px; font-weight: 900; margin-top: 2px; }
+
+    .badge {
+      display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 4px;
+    }
+    .b-CRITICAL { background: var(--red-soft); color: var(--red); }
+    .b-HIGH { background: var(--amber-soft); color: #974f0c; }
+    .b-MEDIUM { background: var(--blue-soft); color: var(--blue); }
+    .b-LOW { background: #ebecf0; color: var(--muted); }
+    .b-DONE { background: var(--green-soft); color: var(--green); }
+
+    .risk-row {
+      padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+      margin-bottom: 8px; display: flex; gap: 10px; align-items: flex-start; font-size: 13px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { font-size: 11px; text-transform: uppercase; color: var(--muted); background: #fafbfc; }
+    .mono { font-family: var(--mono); font-size: 11.5px; }
+
+    .rovo-chat {
+      background: #f8f9fc; border: 1px solid #d4ccff; border-radius: 10px; padding: 12px;
+    }
+    .rovo-msg {
+      background: #fff; border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; margin-bottom: 8px; font-size: 12.5px;
+    }
+    .rovo-msg.agent { border-left: 3.5px solid var(--purple); }
+    .adf-preview {
+      font-family: var(--mono); font-size: 11px; background: #172b4d; color: #e2e8f0;
+      padding: 12px; border-radius: 8px; max-height: 220px; overflow: auto; white-space: pre-wrap;
+    }
+    @media (max-width: 980px) {
+      .verdict-strip { grid-template-columns: repeat(2, 1fr); }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">RG</div>
+      <div>
+        <div style="font-weight:900; font-size:15px;">ReleaseGate AI — Atlassian Forge + Rovo Agent</div>
+        <div style="font-size:11.5px; opacity:0.85;">Jira Ship-Readiness Auditor · Transitive Blocker Graph · Go/No-Go ADF Sign-Off</div>
+      </div>
+    </div>
+    <div class="btn-group">
+      <span class="pill">Codegeist 2026</span>
+      <span class="pill">Forge manifest.yml + rovo:agent</span>
+      <span class="pill">3 Rovo Actions</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="toolbar">
+      <div class="btn-group">
+        <button class="active" data-scenario="blocked">Scenario 1: v2.4.0 (NO_GO — P0 Bug + Blocker Cycle)</button>
+        <button data-scenario="conditional">Scenario 2: v2.4.1 (CONDITIONAL_GO — QA Gap)</button>
+        <button data-scenario="ready">Scenario 3: v2.5.0 (GO — Clean Ship)</button>
+      </div>
+      <button class="primary" id="btnPostAdf">Simulate Rovo Action: Post Go/No-Go ADF Comment</button>
+    </div>
+
+    <section class="verdict-strip">
+      <div class="verdict-box NO_GO" id="verdictBox">
+        <div class="v-label">Ship Verdict</div>
+        <div class="v-big" id="outVerdict">NO_GO</div>
+        <div style="font-size:12px; font-weight:700;" id="outScore">Score: 28 / 100</div>
+      </div>
+      <div class="verdict-box">
+        <div class="v-label">Scope Completion</div>
+        <div class="v-big" id="outCompletion" style="color:var(--blue);">50%</div>
+        <div style="font-size:11.5px; color:var(--muted);" id="outDoneSub">3 / 6 tickets done</div>
+      </div>
+      <div class="verdict-box">
+        <div class="v-label">Open P0/P1 Regressions</div>
+        <div class="v-big" id="outCrit" style="color:var(--red);">1</div>
+        <div style="font-size:11.5px; color:var(--muted);">Auto-triggers NO_GO gate</div>
+      </div>
+      <div class="verdict-box">
+        <div class="v-label">Blocker Graph Depth</div>
+        <div class="v-big" id="outBlockers" style="color:var(--amber);">3 links</div>
+        <div style="font-size:11.5px; color:var(--muted);" id="outCycles">1 circular cycle detected</div>
+      </div>
+      <div class="verdict-box">
+        <div class="v-label">QA Sign-Off Coverage</div>
+        <div class="v-big" id="outQa" style="color:var(--green);">50%</div>
+        <div style="font-size:11.5px; color:var(--muted);">`qa-verified` label ratio</div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Detected Release Risks &amp; Automated Gate Checks</div>
+            <span class="badge b-MEDIUM" id="riskCountBadge">0 findings</span>
+          </div>
+          <div class="card-body" id="riskList"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Scanned Jira Release Scope &amp; Blocker Links</div>
+            <span class="mono" style="color:var(--muted);" id="jqlLabel">fixVersion = "v2.4.0"</span>
+          </div>
+          <div class="card-body" style="padding:0;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Key</th>
+                  <th>Summary</th>
+                  <th>Type / Priority</th>
+                  <th>Status</th>
+                  <th>Blocked By</th>
+                  <th>QA</th>
+                </tr>
+              </thead>
+              <tbody id="issueRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Rovo Agent Execution Trace (`releasegate-rovo-agent`)</div>
+            <span class="badge" style="background:var(--purple-soft); color:var(--purple);">Rovo Actions</span>
+          </div>
+          <div class="card-body">
+            <div class="rovo-chat" id="rovoChat"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Generated Jira REST v3 ADF Audit Comment</div>
+            <span class="mono" style="color:var(--muted);">POST /issue/{key}/comment</span>
+          </div>
+          <div class="card-body">
+            <div class="adf-preview" id="adfPreview"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { evaluateReleaseReadiness, buildJiraAdfComment } from '../../src/engine.js';
+
+    const SCENARIOS = {
+      blocked: {
+        name: 'Release v2.4.0 (Payments & Auth)',
+        jql: 'fixVersion = "v2.4.0"',
+        issues: [
+          { key: 'PAY-101', summary: 'Stripe webhook idempotency key migration', status: 'Done', priority: 'High', issueType: 'Story', labels: ['qa-verified', 'rollback-ready'], assignee: 'Minji K.' },
+          { key: 'PAY-104', summary: 'Checkout crashes when currency switches from KRW to USD', status: 'In Progress', priority: 'Blocker', issueType: 'Bug', labels: ['regression'], assignee: 'Jihun L.', blockedBy: ['PAY-108'] },
+          { key: 'PAY-108', summary: 'FX rounding helper depends on new pricing ledger schema', status: 'In Progress', priority: 'High', issueType: 'Task', labels: [], assignee: 'Sora P.', blockedBy: ['PAY-104'] },
+          { key: 'PAY-112', summary: 'Add retry backoff for invoice PDF queue', status: 'To Do', priority: 'Medium', issueType: 'Task', labels: [], assignee: null, blockedBy: ['PAY-108'], updatedDaysAgo: 9 },
+          { key: 'PAY-115', summary: 'Audit log export CSV columns', status: 'Done', priority: 'Low', issueType: 'Story', labels: ['qa-verified'], assignee: 'Minji K.' },
+          { key: 'PAY-119', summary: 'Update webhook signing secret rotation docs', status: 'Done', priority: 'Medium', issueType: 'Task', labels: ['qa-verified'], assignee: 'Sora P.' }
+        ]
+      },
+      conditional: {
+        name: 'Release v2.4.1 (Hotfix)',
+        jql: 'fixVersion = "v2.4.1"',
+        issues: [
+          { key: 'PAY-201', summary: 'Fix retry delay on webhook timeout', status: 'Done', priority: 'High', issueType: 'Bug', labels: ['qa-verified', 'rollback-ready'], assignee: 'Minji K.' },
+          { key: 'PAY-202', summary: 'Validate locale decimal formatting in checkout', status: 'Done', priority: 'Medium', issueType: 'Story', labels: ['qa-verified'], assignee: 'Jihun L.' },
+          { key: 'PAY-203', summary: 'Add telemetry counter for FX fallback', status: 'In Review', priority: 'Medium', issueType: 'Task', labels: [], assignee: 'Sora P.' },
+          { key: 'PAY-204', summary: 'Smoke-test staging webhook replay', status: 'Done', priority: 'Medium', issueType: 'Task', labels: [], assignee: 'Minji K.' }
+        ]
+      },
+      ready: {
+        name: 'Release v2.5.0 (Verified Production Cut)',
+        jql: 'fixVersion = "v2.5.0"',
+        issues: [
+          { key: 'PAY-301', summary: 'Migrate billing events to partitioned table', status: 'Done', priority: 'High', issueType: 'Story', labels: ['qa-verified', 'rollback-ready'], assignee: 'Minji K.' },
+          { key: 'PAY-302', summary: 'Add rate limiter to invoice download endpoint', status: 'Done', priority: 'High', issueType: 'Task', labels: ['qa-verified'], assignee: 'Jihun L.' },
+          { key: 'PAY-303', summary: 'Fix duplicate receipt email on retry', status: 'Done', priority: 'Critical', issueType: 'Bug', labels: ['qa-verified'], assignee: 'Sora P.' },
+          { key: 'PAY-304', summary: 'Verify canary rollback script in staging', status: 'Done', priority: 'Medium', issueType: 'Task', labels: ['qa-verified', 'rollback-ready'], assignee: 'Minji K.' }
+        ]
+      }
+    };
+
+    let currentKey = 'blocked';
+
+    function render(key) {
+      currentKey = key;
+      document.querySelectorAll('button[data-scenario]').forEach(b => b.classList.toggle('active', b.dataset.scenario === key));
+      const sc = SCENARIOS[key];
+      const audit = evaluateReleaseReadiness(sc.issues, sc.name);
+      const adf = buildJiraAdfComment(audit);
+
+      const vbox = document.getElementById('verdictBox');
+      vbox.className = `verdict-box ${audit.verdict}`;
+      document.getElementById('outVerdict').textContent = audit.verdict;
+      document.getElementById('outScore').textContent = `Readiness Score: ${audit.score} / 100`;
+      document.getElementById('outCompletion').textContent = `${audit.metrics.completionPct}%`;
+      document.getElementById('outDoneSub').textContent = `${audit.metrics.done} / ${audit.metrics.total} tickets done`;
+      document.getElementById('outCrit').textContent = `${audit.metrics.openCriticalBugs}`;
+      document.getElementById('outBlockers').textContent = `${audit.blockers.unresolvedBlockerCount} link(s)`;
+      document.getElementById('outCycles').textContent = audit.blockers.cycleCount
+        ? `${audit.blockers.cycleCount} circular cycle(s) detected!`
+        : `0 cycles · max depth ${audit.blockers.maxChainDepth}`;
+      document.getElementById('outQa').textContent = `${audit.metrics.qaCoveragePct}%`;
+      document.getElementById('jqlLabel').textContent = sc.jql;
+      document.getElementById('riskCountBadge').textContent = `${audit.risks.length} finding(s)`;
+
+      document.getElementById('riskList').innerHTML = audit.risks.length
+        ? audit.risks.map(r => `
+            <div class="risk-row">
+              <span class="badge b-${r.severity}">${r.severity}</span>
+              <div><strong>${r.code}</strong> — ${r.message}</div>
+            </div>
+          `).join('')
+        : `<div class="risk-row" style="background:var(--green-soft); border-color:#abf5d1;">
+            <span class="badge b-DONE">PASS</span>
+            <div>All automated release gates passed with 0 open critical bugs, 0 blocker chains, and rollback plan verified.</div>
+           </div>`;
+
+      document.getElementById('issueRows').innerHTML = sc.issues.map(i => `
+        <tr>
+          <td class="mono"><strong>${i.key}</strong></td>
+          <td>${i.summary}</td>
+          <td>${i.issueType} · ${i.priority}</td>
+          <td><span class="badge ${i.status === 'Done' ? 'b-DONE' : 'b-MEDIUM'}">${i.status}</span></td>
+          <td class="mono">${(i.blockedBy || []).join(', ') || '—'}</td>
+          <td>${(i.labels || []).includes('qa-verified') ? '✔' : '—'}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('rovoChat').innerHTML = `
+        <div class="rovo-msg"><strong>User:</strong> Check release readiness and hidden blockers for <code>${sc.jql}</code>.</div>
+        <div class="rovo-msg agent">
+          <div style="font-size:11px; color:var(--purple); font-weight:800; margin-bottom:4px;">
+            ⚡ Called Actions: <code>scan-release-readiness</code> + <code>detect-blocker-graph</code>
+          </div>
+          <div><strong>Verdict: ${audit.verdict} (${audit.score}/100)</strong></div>
+          <div style="margin:6px 0; color:var(--muted);">${audit.summary}</div>
+          <div style="font-weight:700; margin-bottom:3px;">Remediation Checklist:</div>
+          <ul style="margin-left:16px;">${audit.remediation.map(x => `<li>${x}</li>`).join('')}</ul>
+        </div>
+      `;
+
+      document.getElementById('adfPreview').textContent = JSON.stringify(adf, null, 2);
+    }
+
+    document.querySelectorAll('button[data-scenario]').forEach(b => {
+      b.onclick = () => render(b.dataset.scenario);
+    });
+    document.getElementById('btnPostAdf').onclick = () => {
+      const sc = SCENARIOS[currentKey];
+      const chat = document.getElementById('rovoChat');
+      chat.innerHTML += `<div class="rovo-msg agent" style="background:var(--green-soft); border-left-color:var(--green);">
+        <strong>✔ Action Executed:</strong> <code>draft-release-go-nogo-comment</code> posted ADF audit payload to release Epic for <strong>${sc.name}</strong>.
+      </div>`;
+    };
+
+    render('blocked');
+  </script>
+</body>
+</html>
